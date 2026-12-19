@@ -1,25 +1,34 @@
 # JWT authentication bypass via algorithm confusion with no exposed key
 Note that this method is updated from the one I did in [the lab](https://github.com/MalikHettige/Bug-bounty-writeups/blob/main/JWT/labs/Lab%20-%20JWT%20authentication%20bypass%20via%20algorithm%20confusion%20with%20no%20exposed%20key.md). 
 
-## Root cause
-Same as standard alg-confusion: the server's JWT library doesn't pin verification to a fixed algorithm. It accepts an HS256 token and reuses whatever key it has loaded (meant only for RS256 verification) as the HMAC secret. The only difference from the "exposed key" variant: there's no JWKS endpoint handing you the RSA public key directly.
+**Root cause:** server accepts HS256 tokens and reuses its RSA public key (meant only for RS256 verification) as the HMAC secret. No JWKS endpoint here, so the public key is recovered mathematically from 2 valid signatures instead of being handed to you.
 
-## How the public key is obtained here
-Two valid RS256-signed tokens from the same server key let you mathematically recover the RSA modulus (n) via GCD, since `signature^e - padded_hash(message)` is always a multiple of n. Tool: `rsa_sign2n` (silentsignal), specifically `jwt_forgery.py`.
+## Setup
+Save these in this folder:
+- `forge_token.py` — forges an HS256 admin token from a key file
+- `auto_alg_confusion.sh` — full automated chain (recover → test → forge → hit admin)
+- `jwt_forgery.py` lives in: `[PATH_TO_RSA_SIGN2N]/standalone/jwt_forgery.py`
 
-## Files
-- `forge_token.py` — forges an HS256 token using a recovered/known public key PEM as the HMAC secret.
-  Usage: `python3 forge_token.py <key_file.pem> --kid <kid> --iss <iss> --sub <sub> [--exp <exp>] [--extra '<json>']`
-- `auto_alg_confusion.sh` — full automated chain: recover key candidates → test each → forge admin token → hit admin endpoint. See Notion (JWT Forgery page) for command format.
+## Usage 
+```
+TARGET="[https://target_URL]"
+TESTPATH="[/my-account?id=username]"
+ADMINPATH="[/admin]"
+TOKEN1="[fresh RS256 token #1]"
+TOKEN2="[fresh RS256 token #2]"
 
-## Manual workflow
-1. Log in twice (fresh logins, not reloads) to get 2 valid RS256 tokens.
-2. From `rsa_sign2n/standalone/`, run `python3 jwt_forgery.py token1 token2` — outputs 2 candidate keys (x509, pkcs1 PEM) + an unmodified "Tampered JWT" per candidate.
-3. Send each Tampered JWT (unmodified, same sub) to a known-authenticated endpoint (e.g. `/my-account?id=wiener`). Whichever returns 200 confirms the correct key file.
-4. Run `forge_token.py <confirmed_key.pem> --kid <kid-from-real-token> --iss <iss-from-real-token> --sub administrator`.
-5. Send the result to the admin-gated endpoint.
+bash auto_alg_confusion.sh "$TARGET" "$TESTPATH" "$ADMINPATH" "$TOKEN1" "$TOKEN2"
+```
+
+## Manual steps (if script fails)
+1. Log in twice fresh → 2 RS256 tokens.
+2. `cd [PATH_TO_RSA_SIGN2N]/standalone && python3 jwt_forgery.py token1 token2`
+3. Send each unmodified "Tampered JWT" to `$TESTPATH` — the one returning 200 confirms the real key.
+4. `python3 forge_token.py <confirmed_key.pem> --kid <kid> --iss <iss> --sub administrator`
+5. Send result to `$ADMINPATH`.
 
 ## Gotchas
-- Lab/session resets invalidate all previously captured tokens and keys — redo the full chain fresh, don't mix tokens across instances.
-- PEM byte-exactness matters for HS256 forging — CRLF vs LF mismatch between your extracted key and the server's internal serialization breaks the signature even with the right key.
-- TLS-certificate public key reuse is a *different*, unrelated technique (works on real targets where TLS and JWT signing share a keypair) — doesn't apply here since this lab's TLS is centrally terminated by the platform, separate from the app's own JWT key.
+- Lab reset = new key = redo everything, don't mix tokens across instances.
+- CRLF vs LF in the PEM breaks the signature even with the right key.
+- TLS cert key ≠ JWT signing key on these labs (different technique, doesn't apply here).
+- When it comes to real engagements, the value for `TESTPATH` and `ADMINPATH` could be different. So try to keep admin-specific endpoints and low-priv endpoints to test in mind!
