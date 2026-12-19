@@ -2,6 +2,10 @@
 
 A single script that replaces the old two-step `cracking_script.py` + `forge_the_admin_token.py` workflow. It takes your captured JWT and a wordlist, brute-forces the HS256 signing secret, and forges a new token with a chosen `sub` claim — all in one run, with no manual editing of the script itself (everything is passed as command-line arguments).
 
+- The wordlist has been added, after cloning this repo, fill the placeholders and run in Bash
+```
+python3 "/c/Users/malik/GitHub/Scripts-tools/JWT/JWT authentication bypass via weak signing key/jwt_weak_key_solver.py" --token "<your fresh HS256 token>" --wordlist "/c/Users/malik/GitHub/Scripts-tools/JWT/JWT authentication bypass via weak signing key/jwt.secrets.list" --sub administrator
+```
 ## What this is for
 
 The lab's session cookie is a JWT signed with `HS256` (a symmetric algorithm — the same secret both signs and verifies). The secret is weak enough to be guessed from a common wordlist. Once cracked, you can mint your own validly-signed token claiming to be any user, including `administrator`.
