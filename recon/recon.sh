@@ -111,7 +111,9 @@ gate "Continue to site mapping?"
 
 # ============================================================
 log ""; log "=== PHASE 3: SITE MAPPING ==="
-run katana katana -list live_urls.txt -d 3 -jc -kf all -silent -c "$THREADS" -H "User-Agent: $UA" -o crawled.txt
+run katana katana -list live_urls.txt -d 3 -jc -kf all -silent -c "$THREADS" -H "User-Agent: $UA" \
+    -cs "(^|\.)${TARGET//./\\.}$" -o crawled_raw.txt
+grep -iE "(^|\.)${TARGET//./\\.}(/|:|$)" crawled_raw.txt 2>/dev/null > crawled.txt
 run gau bash -c "gau --subs --threads 5 '$TARGET' | grep -iE '(^https?://)([a-z0-9.-]*\.)?${TARGET//./\\.}(/|:|$)' > urls.txt"
 cat crawled.txt urls.txt 2>/dev/null | sort -u > all_urls.txt
 log "    -> $(cnt crawled.txt) crawled, $(cnt urls.txt) historical, $(cnt all_urls.txt) total unique"
