@@ -40,4 +40,4 @@ this at any real program: read the scope page for automated-testing/rate-limit r
 and if unclear, do a single proof request plus a handful of manual wrong-code attempts
 to confirm the lack of rate limiting instead of running the full sweep.
 
-## (Full writeup)[https://github.com/MalikHettige/Bug-bounty-writeups/blob/main/authentication/labs/Lab%20-%202FA%20broken%20logic.md]
+## [Full writeup](https://github.com/MalikHettige/Bug-bounty-writeups/blob/main/authentication/labs/Lab%20-%202FA%20broken%20logic.md)
